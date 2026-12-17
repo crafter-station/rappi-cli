@@ -12,6 +12,7 @@ import { getProductToppings } from "../services/product";
 import { addToCart, removeFromCart, getCarts, recalculateCart, resolveStoreType } from "../services/cart";
 import { getCheckoutDetail, setTip } from "../services/checkout";
 import { placeOrder, getOrders } from "../services/order";
+import { placeOrderContent } from "./place-order";
 import { DEFAULT_STORE_TYPE } from "../constants";
 
 const server = new McpServer({
@@ -289,13 +290,13 @@ server.tool(
 
 server.tool(
   "place_order",
-  "Place the order. ALWAYS call checkout_preview first and get explicit user confirmation before calling this. store_type auto-resolves (e.g. turbo → restaurant).",
+  "Place the order. ALWAYS call checkout_preview first and get explicit user confirmation before calling this. store_type auto-resolves (e.g. turbo → restaurant). A created order does not mean the card was charged: the first result block is the raw response as JSON, and a payment warning may follow it as a second block. When it does, tell the user to check the existing order in the Rappi app and complete payment there, not to retry checkout.",
   { store_type: z.string().optional().default(DEFAULT_STORE_TYPE).describe("Store type from get_cart (auto-resolves turbo → restaurant)") },
   async ({ store_type }) => {
     const config = await loadConfig();
     const resolved = await resolveStoreType(store_type, config);
     const result = await placeOrder(resolved, config);
-    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    return placeOrderContent(result);
   }
 );
 
